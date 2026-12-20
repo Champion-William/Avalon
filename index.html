@@ -216,6 +216,12 @@
   .mission-card-btn .card-mark { font-size:25px;line-height:1.1; }
   .mission-card-btn small { font-size:10px;letter-spacing:.16em;opacity:.8; }
   .mission-card-btn:active { transform:scale(.98); }
+  @keyframes missionFailShake {
+    0%,100% { transform:translateX(0); }
+    15%,45%,75% { transform:translateX(-7px); }
+    30%,60%,90% { transform:translateX(7px); }
+  }
+  .mission-card-btn.shake { animation:missionFailShake .42s ease-in-out; border-color:rgba(232,143,125,.9)!important; }
   .phase-ornament { color:rgba(221,190,130,.56);font-size:18px;letter-spacing:.5em;margin:4px 0 12px; }
   .ending-art { width:100%;height:155px;object-fit:cover;border-radius:14px;border:1px solid rgba(220,190,128,.3);margin:5px 0 18px;filter:brightness(.82); }
   .btn-primary { position:relative;overflow:hidden; }
@@ -349,7 +355,7 @@
             <p id="missionInstruction">請任務隊員私下選擇一張任務牌，完成後才會一起揭曉。</p>
             <div class="callout" id="missionTeamSummary"></div>
             <div id="missionButtons" class="vote-buttons"></div>
-            <div id="missionError" class="mission-error hidden" role="status" aria-live="polite">這張任務牌目前無法打出，請重新選擇。</div>
+            <div id="missionError" class="mission-error hidden" role="status" aria-live="polite">你是好人陣營，無法使任務失敗。</div>
           </div>
         </div>
         <div id="missionResultPhase" class="hidden">
@@ -656,7 +662,19 @@
     // Both cards are always visible. A good player cannot submit a fail card;
     // the feedback is deliberately generic and does not disclose any role.
     if (!success && ROLE_DEFS[state.players[playerId].role].team === 'good') {
+      // Keep the message generic so it never reveals the player's alignment.
       $('missionError').classList.remove('hidden');
+      const failButton = $('missionButtons').querySelector('.btn-reject');
+      if (failButton) {
+        failButton.classList.remove('shake');
+        void failButton.offsetWidth; // Restart the shake animation on repeated taps.
+        failButton.classList.add('shake');
+        failButton.addEventListener('animationend', () => failButton.classList.remove('shake'), {once:true});
+      }
+      // Physical vibration is supported on some phones; the visual shake works everywhere.
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(120);
+      } catch (_) {}
       return;
     }
     $('missionError').classList.add('hidden');
