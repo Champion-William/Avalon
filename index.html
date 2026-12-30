@@ -274,11 +274,15 @@
   .mp-choice { min-height:72px;border:1px solid rgba(177,192,213,.2);border-radius:13px;padding:14px;background:#1a2d45;color:var(--text);font-weight:750;transition:.16s; }
   .mp-choice:active { transform:scale(.97);filter:brightness(1.18); }
   .mp-choice.selected { border-color:var(--gold);background:rgba(217,184,117,.2);box-shadow:inset 0 0 0 1px rgba(217,184,117,.2),0 0 0 2px rgba(217,184,117,.08); }
-  .mp-choice.vote-confirmed { border:2px solid var(--gold-bright);filter:brightness(1.25);box-shadow:0 0 0 3px rgba(217,184,117,.18),0 0 24px rgba(217,184,117,.24); }
-  .vote-confirmed { outline:2px solid var(--gold-bright);outline-offset:2px;filter:brightness(1.22); }
   .btn:active,.player-card:active { transform:scale(.98);filter:brightness(1.12); }
-  @keyframes voteTapPulse { 0%{transform:scale(1)} 35%{transform:scale(.96)} 100%{transform:scale(1)} }
-  .vote-confirmed { animation:voteTapPulse .24s ease-out; }
+  @keyframes buttonFeedback {
+    0% { transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 rgba(240,215,158,0); }
+    18% { transform:scale(.93);filter:brightness(1.6);box-shadow:0 0 0 6px rgba(240,215,158,.24),0 0 30px rgba(240,215,158,.55); }
+    42% { transform:scale(1.06);filter:brightness(1.35);box-shadow:0 0 0 10px rgba(240,215,158,.13),0 0 38px rgba(240,215,158,.38); }
+    68% { transform:scale(.985);filter:brightness(1.15);box-shadow:0 0 0 3px rgba(240,215,158,.1),0 0 16px rgba(240,215,158,.2); }
+    100% { transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 rgba(240,215,158,0); }
+  }
+  .button-feedback { animation:buttonFeedback .46s cubic-bezier(.2,.8,.25,1); }
   .mp-choice.good-choice { background:linear-gradient(135deg,#315e55,#24463f); }
   .mp-choice.bad-choice { background:linear-gradient(135deg,#743f4d,#4d2935); }
   .mp-choice:disabled { opacity:.45;cursor:not-allowed; }
@@ -1054,8 +1058,8 @@
     $('votePlayerName').textContent=`請交給 ${p.name}`;
     $('voteTeamSummary').textContent=`本次提名：${state.team.map(getPlayerName).join('、')}（共 ${state.team.length} 人）`;
   }
-  function castVote(approve) {
-    showVoteFeedback(approve?'已收到：同意隊伍':'已收到：否決隊伍');
+  function castVote(approve, button=null) {
+    animateChoiceButton(button);
     state.ballots.push({playerId:state.voteIndex,approve});
     state.voteIndex++;
     if (state.voteIndex>=state.playerCount) {
@@ -1101,13 +1105,13 @@
     const success=document.createElement('button');
     success.type='button'; success.className='btn btn-approve mission-card-btn';
     success.innerHTML='<span class="card-mark">✦</span><span>任務成功</span><small>SUCCESS</small>';
-    success.onclick=()=>castMission(true); buttons.appendChild(success);
+    success.onclick=()=>castMission(true,success); buttons.appendChild(success);
     const fail=document.createElement('button');
     fail.type='button'; fail.className='btn btn-reject mission-card-btn';
     fail.innerHTML='<span class="card-mark">☾</span><span>任務失敗</span><small>FAIL</small>';
-    fail.onclick=()=>castMission(false); buttons.appendChild(fail);
+    fail.onclick=()=>castMission(false,fail); buttons.appendChild(fail);
   }
-  function castMission(success) {
+  function castMission(success, button=null) {
     const playerId = state.team[state.missionIndex];
     // Both cards are visible to every participant; good players cannot submit a fail card.
     if (!success && ROLE_DEFS[state.players[playerId].role].team === 'good') {
@@ -1123,6 +1127,7 @@
       return;
     }
     $('missionError').classList.add('hidden');
+    animateChoiceButton(button);
     state.missionActions.push({playerId,success});
     state.missionIndex++;
     if (state.missionIndex>=state.team.length) {
@@ -1240,16 +1245,13 @@
     clearTimeout(mpToastTimer); mpToastTimer=setTimeout(()=>el.classList.remove('show'),2100);
   }
   function mpSetStatus(id,message) { const el=$(id); if(el) el.textContent=message||''; }
-  function mpHaptic(pattern=35) {
-    try { if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern); } catch (_) {}
-  }
-  function showVoteFeedback(message, button=null) {
-    mpHaptic([28,36,28]);
-    if (button) {
-      button.classList.add('vote-confirmed');
-      button.setAttribute('aria-pressed','true');
-    }
-    mpToast(message);
+  function animateChoiceButton(button) {
+    if (!button) return;
+    button.classList.remove('button-feedback');
+    void button.offsetWidth;
+    button.classList.add('button-feedback');
+    button.setAttribute('aria-pressed','true');
+    button.addEventListener('animationend',()=>button.classList.remove('button-feedback'),{once:true});
   }
   function mpRandomCode() {
     const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1720,8 +1722,8 @@
     }
     if(g.phase==='voteResult' && isModerator) $('mpContinueVote')?.addEventListener('click',()=>mpHandleAction('host',{kind:'continueVote'}));
     if(g.phase==='mission' && me && g.team.includes(me) && !myMission) {
-      $('mpMissionSuccess')?.addEventListener('click',()=>mpGuestOrHostAction({kind:'mission',success:true}));
-      $('mpMissionFail')?.addEventListener('click',()=>mpGuestOrHostAction({kind:'mission',success:false}));
+      $('mpMissionSuccess')?.addEventListener('click',()=>mpGuestOrHostAction({kind:'mission',success:true},$('mpMissionSuccess')));
+      $('mpMissionFail')?.addEventListener('click',()=>mpGuestOrHostAction({kind:'mission',success:false},$('mpMissionFail')));
     }
     if(g.phase==='missionResult' && isModerator) $('mpContinueMission')?.addEventListener('click',()=>mpHandleAction('host',{kind:'continueMission'}));
     if(g.phase==='assassination' && (mp.mode==='host'?meP?.role:mp.privateRole?.key)==='assassin') mpBindAssassin();
@@ -1751,37 +1753,26 @@
   }
   function mpGuestOrHostAction(action, selectedButton=null) {
     if(!mp) return;
+    const isVote=action.kind==='vote', isMission=action.kind==='mission';
     if(mp.mode==='host') {
       const me=mp.players.find(p=>p.id==='host');
-      const blockedGoodFail=action.kind==='mission' && !action.success && me && ROLE_DEFS[me.role].team==='good';
-      const voteWasAvailable=action.kind==='vote' && mp.game?.phase==='vote' && !Object.prototype.hasOwnProperty.call(mp.game.ballots||{},'host');
+      const blockedGoodFail=isMission && !action.success && me && ROLE_DEFS[me.role].team==='good';
+      if(blockedGoodFail) { mpHandleAction('host',action); return; }
+      if(isVote || isMission) animateChoiceButton(selectedButton);
       mpHandleAction('host',action);
-      if(!blockedGoodFail && ['vote','mission'].includes(action.kind)) {
-        if(action.kind==='vote' && voteWasAvailable) showVoteFeedback('投票已送出，等待其他玩家',selectedButton);
-        else if(action.kind==='mission') { mpHaptic(35); mpToast('任務選擇已送出'); }
-      }
     } else {
       try {
         if(!mp.conn || !mp.conn.open) throw new Error('連線尚未就緒');
+        if(isVote || isMission) animateChoiceButton(selectedButton);
         mp.conn.send({type:'action',action});
-        if(action.kind==='vote') {
+        if(isVote) {
           const other=$('mpVoteYes')===selectedButton ? $('mpVoteNo') : $('mpVoteYes');
-          if(selectedButton) {
-            selectedButton.classList.add('vote-confirmed');
-            selectedButton.textContent=action.approve?'✓ 已送出同意':'✓ 已送出否決';
-            selectedButton.disabled=true;
-          }
+          if(selectedButton) selectedButton.disabled=true;
           if(other) other.disabled=true;
           const status=document.querySelector('#mpGameContent .mp-status');
-          if(status) status.textContent='✓ 投票已送出，已鎖定，等待其他玩家完成投票。';
-          showVoteFeedback('投票已送出，等待其他玩家',selectedButton);
-        } else {
-          mpHaptic(35);
-          mpToast(action.kind==='mission'?'任務選擇已送出':'操作已送出');
+          if(status) status.textContent='已完成選擇，等待其他玩家。';
         }
-        $('mpGameStatus').textContent='已送出操作，等待其他玩家。';
       } catch(_) {
-        mpHaptic([70,30,70]);
         mpToast('送出失敗，請確認網路連線。');
         const status=document.querySelector('#mpGameContent .mp-status');
         if(status) status.textContent='送出失敗，請檢查連線後再試。';
@@ -1854,8 +1845,8 @@
   $('hideRoleBtn').addEventListener('click',hideIdentity);
   $('nextNightBtn').addEventListener('click',nextNightStep);
   $('submitTeamBtn').addEventListener('click',submitTeam);
-  $('approveBtn').addEventListener('click',()=>castVote(true));
-  $('rejectBtn').addEventListener('click',()=>castVote(false));
+  $('approveBtn').addEventListener('click',()=>castVote(true,$('approveBtn')));
+  $('rejectBtn').addEventListener('click',()=>castVote(false,$('rejectBtn')));
   $('continueVoteBtn').addEventListener('click',continueAfterVote);
   $('continueMissionBtn').addEventListener('click',continueAfterMission);
   $('confirmAssassinationBtn').addEventListener('click',confirmAssassination);
