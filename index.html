@@ -276,11 +276,11 @@
   .mp-choice.selected { border-color:var(--gold);background:rgba(217,184,117,.2);box-shadow:inset 0 0 0 1px rgba(217,184,117,.2),0 0 0 2px rgba(217,184,117,.08); }
   .btn:active,.player-card:active { transform:scale(.98);filter:brightness(1.12); }
   @keyframes buttonFeedback {
-    0% { transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 rgba(240,215,158,0); }
-    35% { transform:scale(.95);filter:brightness(1.55);box-shadow:0 0 0 4px rgba(240,215,158,.2),0 0 18px rgba(240,215,158,.42); }
-    100% { transform:scale(1);filter:brightness(1);box-shadow:0 0 0 0 rgba(240,215,158,0); }
+    0% { transform:scale(1); }
+    38% { transform:scale(.965); }
+    100% { transform:scale(1); }
   }
-  .button-feedback { animation:buttonFeedback .14s ease-out; }
+  .button-feedback { animation:buttonFeedback .19s cubic-bezier(.2,.75,.25,1); }
   .mp-choice.good-choice { background:linear-gradient(135deg,#315e55,#24463f); }
   .mp-choice.bad-choice { background:linear-gradient(135deg,#743f4d,#4d2935); }
   .mp-choice:disabled { opacity:.45;cursor:not-allowed; }
@@ -1126,6 +1126,7 @@
     }
     $('missionError').classList.add('hidden');
     animateChoiceButton(button);
+    if (button) button.disabled = true;
     state.missionActions.push({playerId,success});
     state.missionIndex++;
     if (state.missionIndex>=state.team.length) {
@@ -1135,7 +1136,8 @@
       state.questSuccess=fails<state.failThreshold;
       state.phase='missionResult';
     }
-    renderGame();
+    // Keep the selected card mounted until its press animation finishes.
+    setTimeout(renderGame, 200);
   }
   function renderMissionResult() {
     $('missionResultPhase').classList.remove('hidden');
